@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Hospital Serial System</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        :root { --primary: #2563eb; --success: #22c55e; --danger: #ef4444; --bg: #f1f5f9; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--bg); margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        .card { background: white; padding: 25px; border-radius: 20px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); max-width: 500px; width: 100%; text-align: center; }
+        .serial-display { font-size: 80px; color: var(--danger); font-weight: 800; background: #fff1f2; padding: 20px; border-radius: 15px; margin: 15px 0; border: 3px solid #fecdd3; }
+        #reader { width: 100%; border-radius: 15px; overflow: hidden; margin-top: 20px; }
+        table { width: 100%; margin-top: 25px; border-collapse: collapse; }
+        th, td { padding: 15px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+        th { background-color: var(--primary); color: white; }
+        .status { padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .waiting { background: #fef9c3; color: #854d0e; }
+        .inside { background: #dcfce7; color: #166534; animation: blink 1s infinite; }
+        .done { background: #f1f5f9; color: #64748b; }
+        .time-info { display: block; font-size: 12px; color: var(--primary); margin-top: 5px; font-weight: bold; }
+        @keyframes blink { 50% { opacity: 0.6; } }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2 style="margin:0; color: var(--primary);">🏥 স্মার্ট হসপিটাল সিরিয়াল</h2>
+    <p style="color:#64748b; margin: 10px 0 5px 0;">বর্তমানে চিকিৎসকের রুমে আছেন:</p>
+    <div class="serial-display" id="currentSerial">--</div>
+    <h3 id="currentName" style="color:var(--success);">কিউআর কোড স্ক্যান করুন</h3>
+    <div id="reader"></div>
+    <table>
+        <thead><tr><th>সিরিয়াল</th><th>রোগীর তথ্য</th><th>অবস্থা</th></tr></thead>
+        <tbody id="patientList"></tbody>
+    </table>
+</div>
+<script>
+    const TIME_PER_PATIENT = 10; 
+    let patients = [
+        {id: 1, code: "P001", name: "আবুল কাশেম", status: "waiting"},
+        {id: 2, code: "P002", name: "রাহিমা বেগম", status: "waiting"},
+        {id: 3, code: "P003", name: "করিম মিয়া", status: "waiting"},
+        {id: 4, code: "P004", name: "জামাল শেখ", status: "waiting"},
+        {id: 5, code: "P005", name: "হাসিনা বানু", status: "waiting"}
+    ];
+    function updateUI() {
+        const list = document.getElementById('patientList');
+        list.innerHTML = "";
+        const activePatient = patients.find(p => p.status === "inside");
+        const activeId = activePatient ? activePatient.id : 0;
+        patients.forEach(p => {
+            let timeText = "";
+            if (p.status === "waiting") {
+                let diff = p.id - activeId;
+                if (activeId === 0) diff = p.id;
+                timeText = `<span class="time-info">⏳ আনুমানিক অপেক্ষা: ${diff * TIME_PER_PATIENT} মি.</span>`;
+            }
+            list.innerHTML += `<tr><td>${p.id}</td><td><strong>${p.name}</strong>${timeText}</td>
+            <td><span class="status ${p.status}">${p.status === "waiting" ? "অপেক্ষমাণ" : (p.status === "inside" ? "ভিতরে" : "সম্পন্ন")}</span></td></tr>`;
+        });
+    }
+    function processPatient(code) {
+        const patient = patients.find(p => p.code === code);
+        if (patient) {
+            patients.forEach(p => {
+                if (p.id < patient.id) p.status = "done";
+                else if (p.id === patient.id) p.status = "inside";
+                else p.status = "waiting";
+            });
+            document.getElementById('currentSerial').innerText = patient.id;
+            document.getElementById('currentName').innerText = patient.name;
+            updateUI();
+        }
+    }
+    function onScanSuccess(decodedText) {
+        let code = decodedText.includes("code=") ? new URLSearchParams(decodedText.split('?')[1]).get('code') : decodedText;
+        processPatient(code);
+    }
+    window.onload = () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('code')) processPatient(urlParams.get('code'));
+        updateUI();
+    };
+    let scanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+    scanner.render(onScanSuccess);
+</script>
+</body>
+</html>
